@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Evently stores everything under one document per user:
+//   users/{uid}                -> that user's profile
+//   users/{uid}/events/{id}    -> that user's events
+//
+// So there is exactly one rule to express: you may read and write your own
+// subtree and nobody else's. `request.auth.uid == userId` is what enforces it —
+// the uid comes from the verified ID token, not from anything the client sends,
+// so it cannot be spoofed by editing the app.
+//
+// These rules are checked in rather than left only in the console because a
+// project created in test mode ships rules that expire on a fixed date and then
+// deny every read and write, with nothing in the source to explain why.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Subcollections are NOT covered by the parent rule — a match block only
+      // applies to documents at its own path. Without this second block every
+      // events read would be denied.
+      match /events/{eventId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+}
